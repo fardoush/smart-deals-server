@@ -30,19 +30,47 @@ async function run() {
 
     const db = client.db("smartdb");
     const productsCollection = db.collection("products");
+    const bidsCollection = db.collection("bids");
+    const usersCollection = db.collection("users");
 
-    app.get("/products", async(req,res) =>{
-      const cursor = productsCollection.find();
+
+    // Users API 
+    app.post("/users", async (req, res) => {
+      const newUser = req.body;
+      const email = req.body.email;
+
+      const query = { email: email };
+      const existingUser = await usersCollection.findOne(query);
+
+      if (existingUser) {
+        res.send({message: 'user already exists. Do not need to insert again'});
+      } else {
+        const result = await usersCollection.insertOne(newUser);
+        res.send(result);
+      }
+    });
+
+    // ---------- Products data ----------
+    app.get("/products", async (req, res) => {
+      // const cursor = productsCollection.find().limit(5).sort({price_max: 1}).skip(5);
+
+      console.log(req.query);
+      const email = req.query.email;
+      const query = {};
+      if (email) {
+        query.email = email;
+      }
+      const cursor = productsCollection.find(query);
       const result = await cursor.toArray();
       res.send(result);
-    })
+    });
 
-    app.get('/products/:id', async(req,res) => {
+    app.get("/products/:id", async (req, res) => {
       const id = req.params.id;
-      const query = { _id: new ObjectId(id)};
+      const query = { _id: new ObjectId(id) };
       const result = await productsCollection.findOne(query);
       res.send(query);
-    })
+    });
 
     app.post("/products", async (req, res) => {
       const newProduct = req.body;
@@ -66,6 +94,46 @@ async function run() {
       };
       const options = {};
       const result = await productsCollection.updateOne(query, update, options);
+      res.send(result);
+    });
+
+// ----------Latest Products-----------
+
+app.get('/latest-products', async(req,res) => {
+  const cursor = productsCollection.find().sort({created_at: -1}).limit(6);
+  const result = await cursor.toArray();
+  res.send(result);
+})
+
+    // ---------- Bids Data ----------
+    app.get("/bids", async (req, res) => {
+      const email = req.query.email;
+      const query = {};
+      if (email) {
+        query.buyer_email = email;
+      }
+      const cursor = bidsCollection.find(query);
+      const result = await cursor.toArray();
+      res.send(result);
+    });
+
+    // insert data
+    app.post("/bids", async (req, res) => {
+      const newBids = req.body;
+      const result = await bidsCollection.insertOne(newBids);
+      res.send(result);
+    });
+
+    // delete data
+
+    app.delete("/bids/:id", async (req, res) => {
+      const id = req.params.id;
+      // object hole objectId use korte hobe
+      // const query = { _id: new ObjectId(id)}
+
+      // string hole
+      const query = { _id: id };
+      const result = await bidsCollection.deleteOne(query);
       res.send(result);
     });
 
